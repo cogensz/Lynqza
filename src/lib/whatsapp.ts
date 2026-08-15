@@ -1,27 +1,37 @@
 import { WhatsAppOrderPayload } from "@/types";
+import { storeService } from "./store/store-service";
+import { createClient } from "./supabase/client";
 
 /**
  * Sanitizes phone numbers by removing spaces, hyphens, plus signs, and non-numeric characters.
- * Ensures the international country code is correctly prefixed.
+ * If the number is 10 digits, automatically prefixes with country code (defaults to '91').
  */
 export function sanitizeWhatsAppNumber(number: string, countryCode: string = "+91"): string {
   if (!number) return "";
-  
+
   // Remove all non-numeric characters
   let cleanNumber = number.replace(/\D/g, "");
-  const cleanCountryCode = countryCode.replace(/\D/g, "");
+  const cleanCountryCode = countryCode.replace(/\D/g, "") || "91";
 
-  // If number already starts with country code, keep it
-  if (cleanNumber.startsWith(cleanCountryCode) && cleanNumber.length > cleanCountryCode.length + 6) {
+  // If 10 digits, prefix with country code
+  if (cleanNumber.length === 10) {
+    return `${cleanCountryCode}${cleanNumber}`;
+  }
+
+  // If already starts with country code
+  if (cleanNumber.startsWith(cleanCountryCode) && cleanNumber.length >= 10) {
     return cleanNumber;
   }
 
-  // If number starts with a leading 0, strip it
+  // If starts with leading 0, strip it and prefix country code
   if (cleanNumber.startsWith("0")) {
     cleanNumber = cleanNumber.substring(1);
+    if (cleanNumber.length === 10) {
+      return `${cleanCountryCode}${cleanNumber}`;
+    }
   }
 
-  return `${cleanCountryCode}${cleanNumber}`;
+  return cleanNumber ? `${cleanCountryCode}${cleanNumber}` : "";
 }
 
 /**
@@ -31,11 +41,11 @@ export function generateWhatsAppOrderUrl(payload: WhatsAppOrderPayload): string 
   const {
     store_name,
     whatsapp_number,
-    country_code,
+    country_code = "+91",
     product_title,
     variant,
     price,
-    currency_symbol,
+    currency_symbol = "₹",
     store_url,
     custom_message_template,
   } = payload;
@@ -51,10 +61,11 @@ export function generateWhatsAppOrderUrl(payload: WhatsAppOrderPayload): string 
       .replace(/{variant}/g, variant || "Standard")
       .replace(/{price}/g, price.toString())
       .replace(/{currency}/g, currency_symbol)
-      .replace(/{store_url}/g, store_url);
+      .replace(/{store_url}/g, store_url || "");
   } else {
     const variantLine = variant ? ` (Variant: *${variant}*)` : "";
-    messageText = `Hi ${store_name}! 👋\n\nI would like to order *${product_title}*${variantLine} listed for *${currency_symbol}${price.toLocaleString()}*.\n\nIs this available for delivery? 🛍️\n\nView item: ${store_url}`;
+    const cleanPrice = typeof price === "number" ? price : Number(price) || 0;
+    messageText = `Hi ${store_name}! 👋\n\nI would like to order *${product_title}*${variantLine} listed for *${currency_symbol}${cleanPrice}*.\n\nIs this available for delivery? 🛍️\n\nView item: ${store_url || ""}`;
   }
 
   const encodedMessage = encodeURIComponent(messageText);
@@ -67,7 +78,7 @@ export function generateWhatsAppOrderUrl(payload: WhatsAppOrderPayload): string 
 export function generateWhatsAppDirectChatUrl(
   store_name: string,
   whatsapp_number: string,
-  country_code: string,
+  country_code: string = "+91",
   store_url?: string
 ): string {
   const sanitizedPhone = sanitizeWhatsAppNumber(whatsapp_number, country_code);
@@ -88,7 +99,7 @@ export function generateWhatsAppFollowUpUrl(
   const targetPhone = customer_phone ? sanitizeWhatsAppNumber(customer_phone) : "";
   const nameGreeting = customer_name ? ` ${customer_name}` : "";
   const variantText = variant ? ` (Variant: ${variant})` : "";
-  
+
   const followUpMessage = `Hey${nameGreeting}! 👋 Following up on your inquiry for *${product_title}*${variantText} from ${store_name}.\n\nWe have it reserved for you! Would you like us to share the payment details and pack your order today? 📦✨`;
 
   if (targetPhone) {
@@ -102,4 +113,73 @@ export function generateWhatsAppFollowUpUrl(
  */
 export function getStoreQrCodeUrl(storeUrl: string, size: number = 300): string {
   return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(storeUrl)}&color=0-0-0&bgcolor=FAF7EE&margin=10`;
+}
+
+export interface LogLeadParams {
+  storeId: string;
+  productId?: string;
+  productTitle?: string;
+  productPrice?: number;
+  variant?: string;
+  productImage?: string;
+  customerName?: string;
+  customerPhone?: string;
+  referrer?: string;
+  whatsappUrl: string;
+}
+
+/**
+ * Asynchronously logs customer lead click events and redirects/opens the WhatsApp chat.
+ */
+export async function logLeadAndRedirect(params: LogLeadParams): Promise<void> {
+  const {
+    storeId,
+    productId,
+    productTitle,
+    productPrice,
+    variant,
+    productImage,
+    customerName,
+    customerPhone,
+    referrer,
+    whatsappUrl,
+  } = params;
+
+  try {
+    // 1. Log lead event locally in StoreService
+    storeService.logLeadEvent({
+      store_id: storeId,
+      product_id: productId,
+      product_title: productTitle,
+      product_price: productPrice ?? 0,
+      variant_selected: variant,
+      product_image: productImage,
+      customer_name: customerName,
+      customer_phone: customerPhone,
+      referrer: referrer || (typeof window !== "undefined" ? window.location.href : "storefront"),
+    });
+
+    // 2. Log in Supabase if configured
+    const supabase = createClient();
+    if (supabase) {
+      await supabase.from("leads").insert({
+        store_id: storeId,
+        product_id: productId,
+        product_title: productTitle,
+        product_price: productPrice ?? 0,
+        variant_selected: variant,
+        product_image: productImage,
+        customer_name: customerName,
+        customer_phone: customerPhone,
+        referrer: referrer || (typeof window !== "undefined" ? window.location.href : "storefront"),
+        status: "new",
+      });
+    }
+  } catch (err) {
+    console.error("Lead logging notice:", err);
+  } finally {
+    if (typeof window !== "undefined" && whatsappUrl) {
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    }
+  }
 }

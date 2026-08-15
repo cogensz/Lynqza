@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { Upload, X, Image as ImageIcon, Sparkles, Check, RefreshCw } from "lucide-react";
+import { Upload, X, Check, RefreshCw, Loader2 } from "lucide-react";
 import { Button } from "./button";
+import { createClient } from "@/lib/supabase/client";
 
 export interface ImageUploadProps {
   label: string;
@@ -25,6 +26,7 @@ export function ImageUpload({
 }: ImageUploadProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [urlDraft, setUrlDraft] = useState("");
 
@@ -35,19 +37,67 @@ export function ImageUpload({
     }
   };
 
-  const processFile = (file: File) => {
+  const processFile = async (file: File) => {
     if (!file.type.startsWith("image/")) {
-      alert("Please upload a valid image file (PNG, JPG, WEBP)");
+      alert("Please upload a valid image file (PNG, JPG, WEBP, GIF)");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      if (event.target?.result) {
-        onChange(event.target.result as string);
+    setIsUploading(true);
+
+    try {
+      const supabase = createClient();
+      const bucketName = isAvatar ? "avatars" : "product-images";
+
+      // If Supabase is connected, upload to Supabase Storage bucket
+      if (supabase) {
+        const fileExt = file.name.split(".").pop() || "png";
+        const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+        const filePath = `${fileName}`;
+
+        const { data, error } = await supabase.storage
+          .from(bucketName)
+          .upload(filePath, file, {
+            cacheControl: "3600",
+            upsert: false,
+          });
+
+        if (!error && data) {
+          const { data: publicUrlData } = supabase.storage
+            .from(bucketName)
+            .getPublicUrl(data.path);
+
+          if (publicUrlData?.publicUrl) {
+            onChange(publicUrlData.publicUrl);
+            setIsUploading(false);
+            return;
+          }
+        }
       }
-    };
-    reader.readAsDataURL(file);
+
+      // Fallback: Read as local data URL for client storage
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (event.target?.result) {
+          onChange(event.target.result as string);
+        }
+        setIsUploading(false);
+      };
+      reader.onerror = () => {
+        setIsUploading(false);
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      console.warn("Storage upload fallback to DataURL:", err);
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (event.target?.result) {
+          onChange(event.target.result as string);
+        }
+        setIsUploading(false);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -79,7 +129,7 @@ export function ImageUpload({
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <label className="block text-xs font-bold uppercase tracking-wider text-black dark:text-white">
-          {label}
+          {label} {required && <span className="text-neo-coral">*</span>}
         </label>
         <button
           type="button"
@@ -121,7 +171,14 @@ export function ImageUpload({
         </div>
       ) : (
         <div>
-          {value ? (
+          {isUploading ? (
+            <div className="rounded-2xl border-3 border-black dark:border-white/30 bg-canvas-subtle dark:bg-[#27272A] p-6 shadow-brutal-sm flex flex-col items-center justify-center space-y-2">
+              <Loader2 className="h-6 w-6 text-black dark:text-white animate-spin" />
+              <p className="text-xs font-bold text-black dark:text-white">
+                Uploading photo to secure storage...
+              </p>
+            </div>
+          ) : value ? (
             /* Uploaded Preview State */
             <div className="relative rounded-2xl border-3 border-black dark:border-white/30 bg-canvas-subtle dark:bg-[#27272A] p-3 shadow-brutal-sm flex items-center gap-4">
               <div
@@ -186,7 +243,7 @@ export function ImageUpload({
                 Click to upload photo or drag & drop here
               </p>
               <p className="text-[10px] font-mono text-black/60 dark:text-white/60 mt-0.5">
-                PNG, JPG, WEBP (Max 5MB)
+                PNG, JPG, WEBP, GIF (Direct Cloud Storage)
               </p>
             </div>
           )}
@@ -197,7 +254,7 @@ export function ImageUpload({
       {presets && presets.length > 0 && (
         <div className="space-y-1.5 pt-1">
           <div className="text-[11px] font-mono font-bold text-black/60 dark:text-white/60">
-            Or pick from curated sample photos:
+            Or pick from curated options:
           </div>
           <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
             {presets.map((img, idx) => (

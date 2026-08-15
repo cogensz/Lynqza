@@ -1,4 +1,5 @@
 import React from "react";
+import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { storeService } from "@/lib/store/store-service";
 import { StorefrontView } from "@/components/storefront/storefront-view";
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!profile) {
     return {
-      title: `@${cleanUsername} | Lynqza Storefront`,
+      title: `@${cleanUsername} - Store Not Found | Lynqza`,
       description: `Shop directly on WhatsApp from @${cleanUsername}.`,
     };
   }
@@ -36,8 +37,12 @@ export default async function StorefrontPage({ params }: PageProps) {
   const { username } = await params;
   const cleanUsername = username.replace("@", "").toLowerCase();
   
-  const profile = storeService.getProfileByUsername(cleanUsername) || null;
-  const products = profile ? storeService.getProducts(profile.id) : [];
+  const profile = storeService.getProfileByUsername(cleanUsername);
+  if (!profile) {
+    notFound();
+  }
+
+  const products = storeService.getProducts(profile.id);
 
   return (
     <StorefrontView
