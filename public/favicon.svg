@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Yellow Neubrutalist Background Tile -->
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#FFE600" stroke="#000000" stroke-width="4"/>
+  
+  <!-- WhatsApp Emerald Chat Bubble -->
+  <path d="M16 22C16 16.4772 20.4772 12 26 12H38C43.5228 12 48 16.4772 48 22V36C48 41.5228 43.5228 46 38 46H28L18 53V44.5C16.5 43 16 40 16 36V22Z" fill="#25D366" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+  
+  <!-- White Lightning Zap Bolt -->
+  <path d="M33 18L24 33H32L28 44L41 29H33L37 18H33Z" fill="#FFFFFF" stroke="#000000" stroke-width="2.5" stroke-linejoin="round"/>
+  
+  <!-- Coral Accent Dot -->
+  <circle cx="48" cy="14" r="3" fill="#FF6B6B" stroke="#000000" stroke-width="1.5"/>
+</svg>

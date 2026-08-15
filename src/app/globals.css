@@ -1,0 +1,147 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --shadow-color: #000000;
+}
+
+html.dark {
+  --shadow-color: rgba(255, 255, 255, 0.22);
+}
+
+@layer base {
+  html, body {
+    background-color: #FAF7EE;
+    color: #121212;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  html.dark, html.dark body {
+    background-color: #121212 !important;
+    color: #F4EFEA;
+  }
+
+  html.dark .bg-canvas {
+    background-color: #121212 !important;
+  }
+
+  html.dark .bg-canvas-subtle {
+    background-color: #1E1E24 !important;
+  }
+}
+
+/* Neubrutalist Custom Selection */
+::selection {
+  background-color: #FFE600;
+  color: #000000;
+}
+
+/* Custom Scrollbar for Neubrutalism */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FAF7EE;
+  border-left: 2px solid #000;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #18181B;
+  border-left: 2px solid #3F3F46;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #FFE600;
+  border: 2px solid #000;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #FFE600;
+  border: 2px solid #3F3F46;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #25D366;
+}
+
+/* Neubrutalist Helper Classes */
+.neo-box {
+  background-color: #ffffff;
+  border: 3px solid #000000;
+  box-shadow: 4px 4px 0px 0px var(--shadow-color, #000000);
+  transition: all 0.15s ease-in-out;
+}
+
+html.dark .neo-box {
+  background-color: #1E1E24;
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #FFFFFF;
+}
+
+.neo-box:hover {
+  box-shadow: 6px 6px 0px 0px var(--shadow-color, #000000);
+  transform: translate(-1px, -1px);
+}
+
+.neo-button-yellow {
+  background-color: #FFE600;
+  color: #000000 !important;
+  border: 3px solid #000000;
+  box-shadow: 4px 4px 0px 0px var(--shadow-color, #000000);
+  font-weight: 800;
+  transition: all 0.1s ease-in-out;
+}
+
+.neo-button-yellow:hover {
+  box-shadow: 6px 6px 0px 0px var(--shadow-color, #000000);
+  transform: translate(-1px, -1px);
+}
+
+.neo-button-yellow:active {
+  box-shadow: 1px 1px 0px 0px var(--shadow-color, #000000);
+  transform: translate(2px, 2px);
+}
+
+.neo-button-green {
+  background-color: #25D366;
+  color: #000000 !important;
+  border: 3px solid #000000;
+  box-shadow: 4px 4px 0px 0px var(--shadow-color, #000000);
+  font-weight: 800;
+  transition: all 0.1s ease-in-out;
+}
+
+.neo-button-green:hover {
+  box-shadow: 6px 6px 0px 0px var(--shadow-color, #000000);
+  transform: translate(-1px, -1px);
+}
+
+.neo-button-green:active {
+  box-shadow: 1px 1px 0px 0px var(--shadow-color, #000000);
+  transform: translate(2px, 2px);
+}
+
+/* Halftone/Grid Subtle Pattern for Hero */
+.bg-grid-dots {
+  background-image: radial-gradient(#000000 1.2px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+html.dark .bg-grid-dots {
+  background-image: radial-gradient(#3F3F46 1.2px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+.bg-diagonal-stripes {
+  background: repeating-linear-gradient(
+    45deg,
+    #000,
+    #000 10px,
+    #FFE600 10px,
+    #FFE600 20px
+  );
+}
