@@ -16,6 +16,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { storeService } from "@/lib/store/store-service";
+import { createClient } from "@/lib/supabase/client";
 import { Modal } from "../ui/modal";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
@@ -44,22 +45,89 @@ export function StorefrontView({
     variant?: string;
   } | null>(null);
 
-  // Client-side hydration & sync
+  // Client-side hydration, Supabase query & local store sync
   useEffect(() => {
-    const cleanUser = targetUsername.toLowerCase().replace("@", "");
-    storeService.incrementProfileViews(cleanUser);
+    let isMounted = true;
+    const cleanUser = targetUsername.toLowerCase().replace(/@/g, "").trim();
 
-    const p = storeService.getProfileByUsername(cleanUser);
-    if (p) {
-      setProfile(p);
-      const prods = storeService.getProducts(p.id);
-      setProducts(prods);
-    } else {
-      setProfile(initialProfile);
-      setProducts(initialProducts);
+    async function loadStorefrontData() {
+      console.log(`[StorefrontView] Loading storefront for: @${cleanUser}`);
+      setIsLoading(true);
+
+      // 1. Check local storeService first
+      const localProfile =
+        storeService.getProfileByUsername(cleanUser) ||
+        storeService.getProfileById(cleanUser);
+
+      let activeProfile: StoreProfile | null = localProfile || initialProfile || null;
+      let activeProducts: Product[] = [];
+
+      if (activeProfile) {
+        storeService.incrementProfileViews(activeProfile.username);
+        activeProducts = storeService.getProducts(activeProfile.id);
+      }
+
+      // 2. Query Supabase (if connected)
+      try {
+        const supabase = createClient();
+        if (supabase) {
+          console.log(`[StorefrontView] Fetching from Supabase for: @${cleanUser}`);
+          const { data: dbProfile, error: profileErr } = await supabase
+            .from("profiles")
+            .select("*")
+            .or(`username.eq.${cleanUser},id.eq.${cleanUser}`)
+            .maybeSingle();
+
+          if (profileErr) {
+            console.warn("[StorefrontView] Supabase profile query notice:", profileErr);
+          }
+
+          if (dbProfile) {
+            activeProfile = dbProfile as StoreProfile;
+
+            // Fetch products linked to this store's owner ID
+            const { data: dbProducts, error: prodErr } = await supabase
+              .from("products")
+              .select("*")
+              .eq("user_id", dbProfile.id)
+              .order("display_order", { ascending: true });
+
+            if (prodErr) {
+              console.warn("[StorefrontView] Supabase products query notice:", prodErr);
+            }
+
+            if (dbProducts && dbProducts.length > 0) {
+              // Merge db products with any local additions
+              const mergedMap = new Map<string, Product>();
+              dbProducts.forEach((p) => mergedMap.set(p.id, p as Product));
+              activeProducts.forEach((p) => mergedMap.set(p.id, p));
+              activeProducts = Array.from(mergedMap.values());
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("[StorefrontView] Cloud fetch exception:", err);
+      }
+
+      if (isMounted) {
+        setProfile(activeProfile);
+        setProducts(activeProducts);
+        setIsLoading(false);
+        console.log(
+          `[StorefrontView] Loaded profile:`,
+          activeProfile?.display_name,
+          `Products count:`,
+          activeProducts.length
+        );
+      }
     }
-    setIsLoading(false);
-  }, [targetUsername, initialProfile, initialProducts]);
+
+    loadStorefrontData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [targetUsername, initialProfile]);
 
   // Extract unique categories
   const categories = useMemo(() => {
@@ -93,7 +161,7 @@ export function StorefrontView({
     return <StorefrontSkeleton />;
   }
 
-  // Store Not Found View
+  // Store Not Found View (Unclaimed Handle)
   if (!profile) {
     return (
       <main className="min-h-screen bg-canvas dark:bg-[#121212] text-black dark:text-white flex items-center justify-center px-4 py-16">

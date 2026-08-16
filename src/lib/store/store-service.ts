@@ -18,6 +18,10 @@ class StoreService {
     return typeof window !== "undefined";
   }
 
+  private cleanSlug(slug: string): string {
+    return (slug || "").toLowerCase().trim().replace(/@/g, "");
+  }
+
   // --- PROFILES ---
   public getProfiles(): StoreProfile[] {
     if (!this.isBrowser()) return INITIAL_PROFILES;
@@ -31,20 +35,27 @@ class StoreService {
   }
 
   public getProfileByUsername(username: string): StoreProfile | undefined {
+    const clean = this.cleanSlug(username);
     const profiles = this.getProfiles();
     return profiles.find(
-      (p) => p.username.toLowerCase() === username.toLowerCase().replace("@", "")
+      (p) =>
+        this.cleanSlug(p.username) === clean ||
+        this.cleanSlug(p.id) === clean
     );
   }
 
   public getProfileById(id: string): StoreProfile | undefined {
     const profiles = this.getProfiles();
-    return profiles.find((p) => p.id === id);
+    return profiles.find((p) => p.id === id || this.cleanSlug(p.username) === this.cleanSlug(id));
   }
 
   public createProfile(profile: StoreProfile): StoreProfile {
     const profiles = this.getProfiles();
-    const index = profiles.findIndex((p) => p.id === profile.id || p.username.toLowerCase() === profile.username.toLowerCase());
+    const cleanUser = this.cleanSlug(profile.username);
+    const index = profiles.findIndex(
+      (p) => p.id === profile.id || this.cleanSlug(p.username) === cleanUser
+    );
+
     if (index !== -1) {
       profiles[index] = { ...profiles[index], ...profile, updated_at: new Date().toISOString() };
     } else {
@@ -54,12 +65,37 @@ class StoreService {
     if (this.isBrowser()) {
       localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(profiles));
     }
+
+    // Sync to Supabase if configured
+    try {
+      const supabase = createClient();
+      if (supabase) {
+        supabase.from("profiles").upsert({
+          id: profile.id,
+          username: profile.username,
+          display_name: profile.display_name,
+          bio: profile.bio,
+          whatsapp_number: profile.whatsapp_number,
+          avatar_url: profile.avatar_url,
+          logo_url: profile.logo_url,
+          currency: profile.currency,
+          currency_symbol: profile.currency_symbol,
+          theme_accent: profile.theme_accent,
+          is_verified: profile.is_verified ?? true,
+        }).then(({ error }) => {
+          if (error) console.warn("[StoreService] Supabase profile upsert error:", error);
+        });
+      }
+    } catch (e) {
+      console.warn("[StoreService] Supabase sync notice:", e);
+    }
+
     return profile;
   }
 
   public updateProfile(id: string, updates: Partial<StoreProfile>): StoreProfile {
     const profiles = this.getProfiles();
-    const index = profiles.findIndex((p) => p.id === id);
+    const index = profiles.findIndex((p) => p.id === id || this.cleanSlug(p.username) === this.cleanSlug(id));
     if (index === -1) {
       const newProfile: StoreProfile = {
         id,
@@ -94,13 +130,29 @@ class StoreService {
     if (this.isBrowser()) {
       localStorage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(profiles));
     }
+
+    // Sync to Supabase
+    try {
+      const supabase = createClient();
+      if (supabase) {
+        supabase
+          .from("profiles")
+          .update(updates)
+          .eq("id", id)
+          .then(({ error }) => {
+            if (error) console.warn("[StoreService] Supabase profile update error:", error);
+          });
+      }
+    } catch {}
+
     return updated;
   }
 
   public incrementProfileViews(username: string): void {
     const profiles = this.getProfiles();
+    const clean = this.cleanSlug(username);
     const index = profiles.findIndex(
-      (p) => p.username.toLowerCase() === username.toLowerCase().replace("@", "")
+      (p) => this.cleanSlug(p.username) === clean || this.cleanSlug(p.id) === clean
     );
     if (index !== -1) {
       profiles[index].total_views = (profiles[index].total_views || 0) + 1;
@@ -120,7 +172,12 @@ class StoreService {
       if (!data) return [];
       const products: Product[] = JSON.parse(data);
       if (userId) {
-        return products.filter((p) => p.user_id === userId);
+        const cleanTarget = this.cleanSlug(userId);
+        return products.filter(
+          (p) =>
+            p.user_id === userId ||
+            this.cleanSlug(p.user_id) === cleanTarget
+        );
       }
       return products;
     } catch {
@@ -145,6 +202,34 @@ class StoreService {
     if (this.isBrowser()) {
       localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
     }
+
+    // Sync to Supabase
+    try {
+      const supabase = createClient();
+      if (supabase) {
+        supabase
+          .from("products")
+          .insert({
+            user_id: newProduct.user_id,
+            title: newProduct.title,
+            description: newProduct.description,
+            price: newProduct.price,
+            compare_at_price: newProduct.compare_at_price,
+            image_url: newProduct.image_url,
+            category: newProduct.category,
+            tag: newProduct.tag,
+            variants: newProduct.variants,
+            is_active: newProduct.is_available,
+            is_available: newProduct.is_available,
+            display_order: newProduct.display_order,
+            custom_wa_message: newProduct.custom_wa_message,
+          })
+          .then(({ error }) => {
+            if (error) console.warn("[StoreService] Supabase product insert error:", error);
+          });
+      }
+    } catch {}
+
     return newProduct;
   }
 
@@ -165,6 +250,7 @@ class StoreService {
     if (this.isBrowser()) {
       localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
     }
+
     return updated;
   }
 
@@ -193,7 +279,10 @@ class StoreService {
       if (!data) return [];
       const leads: LeadEvent[] = JSON.parse(data);
       if (storeId) {
-        return leads.filter((l) => l.store_id === storeId);
+        const cleanStore = this.cleanSlug(storeId);
+        return leads.filter(
+          (l) => l.store_id === storeId || this.cleanSlug(l.store_id) === cleanStore
+        );
       }
       return leads;
     } catch {

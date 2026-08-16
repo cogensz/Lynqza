@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, AlertCircle, CheckCircle2 } from "lucide-react";
+import { ArrowRight, AlertCircle, CheckCircle2, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Logo } from "@/components/ui/logo";
@@ -17,6 +17,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isDemoLoading, setIsDemoLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
@@ -41,6 +42,18 @@ export default function SignupPage() {
       setSuccessNotice("Account created! Please check your email inbox to confirm your registration.");
     } else {
       router.push("/dashboard");
+    }
+  };
+
+  const handleDemoLogin = async () => {
+    setIsDemoLoading(true);
+    setErrorMsg(null);
+    try {
+      await authService.loginDemoAccount();
+      router.push("/dashboard");
+    } catch (err: any) {
+      setErrorMsg(err.message || "Failed to load demo store");
+      setIsDemoLoading(false);
     }
   };
 
@@ -82,7 +95,7 @@ export default function SignupPage() {
               onChange={(e) => {
                 setStoreName(e.target.value);
                 if (!username) {
-                  setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+                  setUsername(authService.sanitizeSlug(e.target.value));
                 }
               }}
               required
@@ -92,8 +105,8 @@ export default function SignupPage() {
               label="Custom Username Slug *"
               placeholder="e.g. retrokicks"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              helperText="Your URL: lynqza.com/your-brand"
+              onChange={(e) => setUsername(authService.sanitizeSlug(e.target.value))}
+              helperText="Your URL: lynqza.com/your-brand or lynqza.com/store/your-brand"
               required
             />
 
@@ -129,13 +142,31 @@ export default function SignupPage() {
               variant="emerald"
               size="lg"
               isFullWidth
-              disabled={isLoading}
+              disabled={isLoading || isDemoLoading}
               className="mt-2"
             >
               <span>{isLoading ? "Launching Store..." : "Create Free Store"}</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           </form>
+
+          {/* Quick Demo Access */}
+          <div className="space-y-2 pt-2 border-t-2 border-black/10 dark:border-white/10">
+            <div className="text-center text-[11px] font-mono font-bold text-black/50 dark:text-white/50">
+              OR TEST INSTANTLY
+            </div>
+            <Button
+              type="button"
+              variant="yellow"
+              size="md"
+              isFullWidth
+              onClick={handleDemoLogin}
+              disabled={isLoading || isDemoLoading}
+            >
+              <Zap className="h-4 w-4 text-black fill-black" />
+              <span>{isDemoLoading ? "Loading Demo Store..." : "Try Demo Store (1-Click)"}</span>
+            </Button>
+          </div>
 
           <div className="text-center text-xs font-semibold text-black/60 dark:text-white/60">
             Already have a store?{" "}

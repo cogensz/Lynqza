@@ -107,6 +107,20 @@ export function DashboardView() {
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
+            <Button
+              type="button"
+              variant="emerald"
+              size="md"
+              isFullWidth
+              onClick={async () => {
+                const { authService } = await import("@/lib/auth/auth-service");
+                await authService.loginDemoAccount();
+                loadData();
+              }}
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>Try Demo Store (1-Click)</span>
+            </Button>
             <Link href="/login" className="block">
               <Button variant="outline" size="md" isFullWidth>
                 <span>Sign In to Existing Store</span>

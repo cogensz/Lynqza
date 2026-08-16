@@ -3,10 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sparkles, ArrowRight, AlertCircle, CheckCircle2, ShieldCheck, Lock } from "lucide-react";
+import { Sparkles, ArrowRight, AlertCircle, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/ui/logo";
 import { authService } from "@/lib/auth/auth-service";
 
@@ -15,6 +14,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isDemoLoading, setIsDemoLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -29,6 +29,18 @@ export default function LoginPage() {
       setErrorMsg(res.error);
     } else {
       router.push("/dashboard");
+    }
+  };
+
+  const handleDemoLogin = async () => {
+    setIsDemoLoading(true);
+    setErrorMsg(null);
+    try {
+      await authService.loginDemoAccount();
+      router.push("/dashboard");
+    } catch (err: any) {
+      setErrorMsg(err.message || "Failed to load demo store");
+      setIsDemoLoading(false);
     }
   };
 
@@ -60,9 +72,9 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <Input
-              label="Email Address"
-              type="email"
-              placeholder="seller@yourbrand.com"
+              label="Email Address or Username"
+              type="text"
+              placeholder="seller@yourbrand.com or store username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -81,7 +93,7 @@ export default function LoginPage() {
               variant="dark"
               size="lg"
               isFullWidth
-              disabled={isLoading}
+              disabled={isLoading || isDemoLoading}
               className="mt-2"
             >
               <span>{isLoading ? "Signing in..." : "Sign In to Store"}</span>
@@ -89,7 +101,25 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="pt-2 border-t-2 border-black/10 dark:border-white/10 text-center text-xs font-semibold text-black/60 dark:text-white/60">
+          {/* Quick Demo Access */}
+          <div className="space-y-2 pt-2 border-t-2 border-black/10 dark:border-white/10">
+            <div className="text-center text-[11px] font-mono font-bold text-black/50 dark:text-white/50">
+              OR EXPLORE DEMO
+            </div>
+            <Button
+              type="button"
+              variant="yellow"
+              size="md"
+              isFullWidth
+              onClick={handleDemoLogin}
+              disabled={isLoading || isDemoLoading}
+            >
+              <Zap className="h-4 w-4 text-black fill-black" />
+              <span>{isDemoLoading ? "Loading Demo Store..." : "Try Demo Store (1-Click)"}</span>
+            </Button>
+          </div>
+
+          <div className="pt-2 text-center text-xs font-semibold text-black/60 dark:text-white/60">
             Don&apos;t have a store yet?{" "}
             <Link href="/signup" className="text-black dark:text-white font-black underline hover:text-neo-emerald">
               Create your free bio store ↗
